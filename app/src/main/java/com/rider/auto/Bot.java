@@ -1,0 +1,12 @@
+package com.rider.auto;
+import android.accessibilityservice.*; import android.view.*; import android.view.accessibility.*; import android.graphics.*; import android.os.*; import android.widget.*; import android.content.*;
+public class Bot extends AccessibilityService {
+ static Bot instance; Handler h=new Handler(Looper.getMainLooper()); Button button; boolean running=false, busy=false; int tick=0; WindowManager wm; int width,height;
+ protected void onServiceConnected(){instance=this; wm=(WindowManager)getSystemService(WINDOW_SERVICE); button=new Button(this); button.setText("شروع"); button.setTextSize(12); WindowManager.LayoutParams p=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT); p.gravity=Gravity.TOP|Gravity.LEFT; p.x=0;p.y=120; button.setOnClickListener(v->{if(running)stopBot(); else {running=true;button.setText("توقف");h.post(loop);}}); wm.addView(button,p); }
+ Runnable loop=new Runnable(){public void run(){if(!running)return; if(!busy){busy=true; takeScreenshot(0,getMainExecutor(),new TakeScreenshotCallback(){public void onSuccess(ScreenshotResult s){try{Bitmap b=Bitmap.wrapHardwareBuffer(s.getHardwareBuffer(),s.getColorSpace()); Bitmap m=b.copy(Bitmap.Config.ARGB_8888,false); b.recycle(); s.getHardwareBuffer().close(); if(running) decide(m); m.recycle();}catch(Exception e){} finally{busy=false;}} public void onFailure(int e){busy=false;}});} h.postDelayed(this,350);}};
+ // Experimental heuristic: look for bright track pixels ahead of the rider.
+ void decide(Bitmap b){width=b.getWidth();height=b.getHeight(); int bright=0; for(int x=(int)(width*.48);x<width*.68;x+=Math.max(1,width/40)){for(int y=(int)(height*.48);y<height*.72;y+=Math.max(1,height/35)){int c=b.getPixel(x,y); if(Color.red(c)>170 && Color.green(c)>170 && Color.blue(c)>170)bright++;}} if(bright>5 && tick++%3==0) tap(); }
+ void tap(){if(!running)return; DisplayMetricsDummy(); Path p=new Path();p.moveTo(width*.78f,height*.82f); GestureDescription g=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p,0,110)).build(); dispatchGesture(g,null,null);}
+ void DisplayMetricsDummy(){} public void stopBot(){running=false;h.removeCallbacks(loop);if(button!=null)button.setText("شروع");}
+ public void onAccessibilityEvent(AccessibilityEvent e){} public void onInterrupt(){stopBot();} public void onDestroy(){stopBot();if(button!=null)wm.removeView(button);instance=null;super.onDestroy();}
+}
